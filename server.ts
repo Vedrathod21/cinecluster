@@ -17,9 +17,11 @@ const HOST =
     ? "0.0.0.0"
     : "127.0.0.1";
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const NAME = process.env.CINECLUSTER_NAME || "cinecluster";
-const DB_PATH = process.env.CINECLUSTER_DB || "data/cinecluster.db";
-const WORKER_COUNT = Number(process.env.CINECLUSTER_WORKERS ?? 2);
+const DB_PATH =
+  process.env.CINECLUSTER_DB || (IS_VERCEL ? "/tmp/cinecluster.db" : "data/cinecluster.db");
+const WORKER_COUNT = Number(process.env.CINECLUSTER_WORKERS ?? (IS_VERCEL ? 0 : 2));
 const TLS_PORT = process.env.CINECLUSTER_TLS_PORT
   ? Number(process.env.CINECLUSTER_TLS_PORT)
   : args.has("--tls")
@@ -76,7 +78,9 @@ if (DISCOVER_ENABLED) {
     });
 }
 
-const server = app.listen(PORT, HOST, () => {
+const server = IS_VERCEL
+  ? null
+  : app.listen(PORT, HOST, () => {
   console.log(`CINECLUSTER controller listening on http://${HOST}:${PORT} (db=${DB_PATH})`);
   const workerTargetUrl =
     TLS_PORT > 0 ? `https://127.0.0.1:${TLS_PORT}` : `http://127.0.0.1:${PORT}`;
@@ -163,8 +167,14 @@ function shutdown() {
   if (tlsServer) {
     tlsServer.close();
   }
-  server.close(() => process.exit(0));
+  if (server) {
+    server.close(() => process.exit(0));
+  } else {
+    process.exit(0);
+  }
 }
 
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+
+export default app;
