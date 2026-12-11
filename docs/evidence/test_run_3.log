@@ -1,0 +1,41 @@
+test_deterministic (tests.test_backends.TestProcedural.test_deterministic) ... ok
+test_palette_bounds_not_blank (tests.test_backends.TestProcedural.test_palette_bounds_not_blank) ... ok
+test_seed_changes_output (tests.test_backends.TestProcedural.test_seed_changes_output) ... ok
+test_shape_dtype (tests.test_backends.TestProcedural.test_shape_dtype) ... ok
+test_temporal_consistency_metric (tests.test_backends.TestProcedural.test_temporal_consistency_metric)
+Adjacent frames must differ far less than distant frames. ... ok
+test_tiles_equal_full_render_bit_exact (tests.test_backends.TestProcedural.test_tiles_equal_full_render_bit_exact) ... ok
+test_unknown_backend (tests.test_backends.TestProcedural.test_unknown_backend) ... ok
+test_cover_exactly (tests.test_backends.TestSplit.test_cover_exactly) ... ok
+test_cli_processes_end_to_end (tests.test_multiprocess.TestMultiProcess.test_cli_processes_end_to_end) ... ok
+test_proof_roundtrip (tests.test_resources_protocol.TestProtocol.test_proof_roundtrip) ... ok
+test_rejects_stale_timestamp (tests.test_resources_protocol.TestProtocol.test_rejects_stale_timestamp) ... ok
+test_rejects_wrong_secret_name_and_tamper (tests.test_resources_protocol.TestProtocol.test_rejects_wrong_secret_name_and_tamper) ... ok
+test_describe_runs_on_this_host (tests.test_resources_protocol.TestResources.test_describe_runs_on_this_host) ... ok
+test_fake_sysfs (tests.test_resources_protocol.TestResources.test_fake_sysfs) ... ok
+test_missing_info_is_none_not_guess (tests.test_resources_protocol.TestResources.test_missing_info_is_none_not_guess) ... ok
+test_platform_detection (tests.test_resources_protocol.TestResources.test_platform_detection) ... ok
+test_bad_job_params_rejected (tests.test_system.TestDiscoveryAndPairing.test_bad_job_params_rejected) ... ok
+test_dashboard_served (tests.test_system.TestDiscoveryAndPairing.test_dashboard_served) ... ok
+test_discovery_finds_controller (tests.test_system.TestDiscoveryAndPairing.test_discovery_finds_controller) ... ok
+test_discovery_ignores_garbage (tests.test_system.TestDiscoveryAndPairing.test_discovery_ignores_garbage) ... ok
+test_endpoints_require_auth (tests.test_system.TestDiscoveryAndPairing.test_endpoints_require_auth) ... ok
+test_worker_discovers_and_pairs (tests.test_system.TestDiscoveryAndPairing.test_worker_discovers_and_pairs) ... ok
+test_wrong_secret_rejected (tests.test_system.TestDiscoveryAndPairing.test_wrong_secret_rejected) ... ok
+test_metrics (tests.test_system.TestDistribution.test_metrics) ... ok
+test_mp4_when_ffmpeg_available (tests.test_system.TestDistribution.test_mp4_when_ffmpeg_available) ... ok
+test_two_workers_image_job_equals_single_node_render (tests.test_system.TestDistribution.test_two_workers_image_job_equals_single_node_render) ... ok
+test_video_job_assembles_gif_and_frames_vary (tests.test_system.TestDistribution.test_video_job_assembles_gif_and_frames_vary) ... ok
+test_controller_side_gate_even_if_worker_ignores_temp (tests.test_system.TestResilience.test_controller_side_gate_even_if_worker_ignores_temp) ... ok
+test_corrupt_result_rejected_and_requeued (tests.test_system.TestResilience.test_corrupt_result_rejected_and_requeued) ... ok
+test_dead_worker_task_is_requeued_and_job_completes (tests.test_system.TestResilience.test_dead_worker_task_is_requeued_and_job_completes) ... ok
+test_duplicate_result_ignored (tests.test_system.TestResilience.test_duplicate_result_ignored) ... ok
+test_hot_node_is_not_given_work (tests.test_system.TestResilience.test_hot_node_is_not_given_work) ... ok
+test_low_battery_not_charging_is_gated (tests.test_system.TestResilience.test_low_battery_not_charging_is_gated) ... ok
+test_persistent_failure_fails_job_after_max_attempts (tests.test_system.TestResilience.test_persistent_failure_fails_job_after_max_attempts) ... ok
+test_worker_repairs_after_controller_forgets_token (tests.test_system.TestResilience.test_worker_repairs_after_controller_forgets_token) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 17.712s
+
+OK

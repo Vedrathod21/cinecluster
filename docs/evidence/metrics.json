@@ -1,0 +1,154 @@
+{
+  "status": {
+    "version": "0.1.0",
+    "name": "cinecluster",
+    "nodes": [
+      {
+        "id": "node_e734b074",
+        "name": "phone-sim",
+        "platform": "linux",
+        "state": "idle",
+        "cores": 1,
+        "ram_mb": 3991,
+        "gpus": [],
+        "temp_c": null,
+        "battery_pct": null,
+        "bench_ms": 7.96,
+        "completed": 7,
+        "failed": 0,
+        "busy_s": 3.916,
+        "last_seen_s": 0.0
+      },
+      {
+        "id": "node_c405ad4a",
+        "name": "laptop-sim",
+        "platform": "linux",
+        "state": "idle",
+        "cores": 1,
+        "ram_mb": 3991,
+        "gpus": [],
+        "temp_c": null,
+        "battery_pct": null,
+        "bench_ms": 8.13,
+        "completed": 33,
+        "failed": 0,
+        "busy_s": 3.405,
+        "last_seen_s": 0.0
+      }
+    ],
+    "jobs": [
+      {
+        "id": "job_a92e8a9e",
+        "kind": "video",
+        "status": "done",
+        "done": 24,
+        "total": 24,
+        "elapsed_s": 3.771,
+        "outputs": [
+          "gif",
+          "mp4"
+        ],
+        "params": {
+          "width": 480,
+          "height": 270,
+          "frames": 24,
+          "fps": 12,
+          "seed": 11,
+          "backend": "procedural"
+        },
+        "requeued_attempts": 0,
+        "per_node": {
+          "phone-sim": 5,
+          "laptop-sim": 19
+        }
+      },
+      {
+        "id": "job_cfbe13cc",
+        "kind": "image",
+        "status": "done",
+        "done": 16,
+        "total": 16,
+        "elapsed_s": 0.924,
+        "outputs": [
+          "image"
+        ],
+        "params": {
+          "width": 960,
+          "height": 540,
+          "tiles": 16,
+          "seed": 11,
+          "backend": "procedural"
+        },
+        "requeued_attempts": 0,
+        "per_node": {
+          "phone-sim": 2,
+          "laptop-sim": 14
+        }
+      }
+    ],
+    "metrics": {
+      "connected_devices": 2,
+      "registered_devices": 2,
+      "successful_tasks": 40,
+      "failed_tasks": 0,
+      "requeues": 0,
+      "generated_frames": 25,
+      "compute_hours_reported": 0.002034,
+      "uptime_s": 6.4
+    }
+  },
+  "image_job": {
+    "id": "job_cfbe13cc",
+    "kind": "image",
+    "status": "done",
+    "done": 16,
+    "total": 16,
+    "elapsed_s": 0.924,
+    "outputs": [
+      "image"
+    ],
+    "params": {
+      "width": 960,
+      "height": 540,
+      "tiles": 16,
+      "seed": 11,
+      "backend": "procedural"
+    },
+    "requeued_attempts": 0,
+    "per_node": {
+      "phone-sim": 2,
+      "laptop-sim": 14
+    }
+  },
+  "video_job": {
+    "id": "job_a92e8a9e",
+    "kind": "video",
+    "status": "done",
+    "done": 24,
+    "total": 24,
+    "elapsed_s": 3.771,
+    "outputs": [
+      "gif",
+      "mp4"
+    ],
+    "params": {
+      "width": 480,
+      "height": 270,
+      "frames": 24,
+      "fps": 12,
+      "seed": 11,
+      "backend": "procedural"
+    },
+    "requeued_attempts": 0,
+    "per_node": {
+      "phone-sim": 5,
+      "laptop-sim": 19
+    }
+  },
+  "timings": {
+    "image_distributed_s": 1.055,
+    "image_single_process_s": 0.68,
+    "video_distributed_s": 3.773
+  },
+  "image_bit_identical_to_single_node": true
+}

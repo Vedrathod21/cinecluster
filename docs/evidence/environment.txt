@@ -1,0 +1,5 @@
+3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]
+Linux vm 6.18.44-fc-v1523 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+1
+numpy 2.5.4 pillow 13.0.0
+ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers

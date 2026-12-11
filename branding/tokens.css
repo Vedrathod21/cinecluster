@@ -1,0 +1,10 @@
+:root{
+  --cd-black:#030509;--cd-midnight:#080F1D;--cd-surface:#101827;
+  --cd-ivory:#F4F3EF;--cd-muted:#929CAB;--cd-silver:#D9E0E8;
+  --cd-platinum:#AAB7C8;--cd-gold:#C8A96B;--cd-blue:#315D91;--cd-violet:#6550A0;
+  --cd-border:#252F3D;
+  --cd-heading:"Cormorant Garamond",Georgia,serif;--cd-display:"Instrument Serif",Georgia,serif;
+  --cd-body:"Manrope",system-ui,sans-serif;--cd-label:"IBM Plex Mono",ui-monospace,monospace;
+  --cd-radius:14px;--cd-section-space:120px;--cd-container:1440px;
+  --cd-transition:400ms ease;--cd-shadow:0 20px 60px #00000055;
+}

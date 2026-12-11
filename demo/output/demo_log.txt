@@ -1,0 +1,9 @@
+controller up: http://127.0.0.1:35255 | UDP discovery port 50868
+both workers discovered + paired in 0.85s
+image 960x540 in 16 tiles: status=done per_node={'phone-sim': 2, 'laptop-sim': 14}
+  distributed wall time 1.06s | single-process render 0.68s
+  distributed output bit-identical to single-node render: True
+video 24 frames 480x270: status=done per_node={'phone-sim': 5, 'laptop-sim': 19} wall=3.77s
+impact metrics: {"connected_devices": 2, "registered_devices": 2, "successful_tasks": 40, "failed_tasks": 0, "requeues": 0, "generated_frames": 25, "compute_hours_reported": 0.002034, "uptime_s": 6.4}
+dashboard screenshots captured
+DEMO RESULT: PASS

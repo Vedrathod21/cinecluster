@@ -1,0 +1,4 @@
+Fresh extraction of the delivered zip into /tmp/verify, then:
+  ./run_tests.sh      -> Ran 35 tests in 17.8s, OK
+  python3 demo/run_demo.py -> DEMO RESULT: PASS (distributed output bit-identical to single-node render: True)
+Note: per-node task split varies run to run (e.g. laptop-sim 14/16 tiles in the captured demo, 18/24 frames in the re-run).
