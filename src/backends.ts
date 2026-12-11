@@ -10,6 +10,7 @@ export interface RenderPayload {
   backend?: string;
   model_id?: string;
   prompt?: string;
+  negative_prompt?: string;
   width: number;
   height: number;
   region?: [number, number];
@@ -162,11 +163,10 @@ export class ProceduralBackend implements RenderBackend {
   }
 }
 
-function promptConditioningScalar(prompt: string, seed: number): number {
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${seed}:${prompt.trim().toLowerCase()}`)
-    .digest();
+function promptConditioningScalar(prompt: string, seed: number, negativePrompt = ""): number {
+  const neg = negativePrompt.trim().toLowerCase();
+  const key = neg ? `${seed}:${prompt.trim().toLowerCase()}!neg:${neg}` : `${seed}:${prompt.trim().toLowerCase()}`;
+  const hash = crypto.createHash("sha256").update(key).digest();
   return (hash.readUInt32LE(0) / 0xffffffff) * 2.0 - 1.0;
 }
 
@@ -205,7 +205,7 @@ export class OnnxRuntimeBackend implements RenderBackend {
     const [y0, y1] = p.region ?? [0, h];
     const seed = Math.trunc(p.seed ?? 1);
     const t = Number(p.t ?? 0.0);
-    const promptBias = promptConditioningScalar(p.prompt ?? "", seed);
+    const promptBias = promptConditioningScalar(p.prompt ?? "", seed, p.negative_prompt ?? "");
     const seedPhase = ((seed % 360) * Math.PI) / 180.0;
 
     const rows = y1 - y0;

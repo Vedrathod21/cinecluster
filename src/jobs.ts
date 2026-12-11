@@ -32,12 +32,14 @@ export interface ValidatedParams {
   backend: string;
   model_id: string;
   prompt: string;
+  negative_prompt?: string;
   partition_mode: PartitionMode;
   scheduler_mode: SchedulerMode;
   overlap_px?: number;
   tiles?: number;
   frames?: number;
   fps?: number;
+  interpolate_x2?: boolean;
 }
 
 export interface TaskSpec {
@@ -86,6 +88,7 @@ export function validateJob(kind: string, params: Record<string, unknown>): Vali
   }
 
   const prompt = String(params.prompt ?? "").slice(0, 500);
+  const negative_prompt = String(params.negative_prompt ?? "").slice(0, 500);
   const schedulerRaw = String(params.scheduler_mode ?? "adaptive");
   if (schedulerRaw !== "adaptive" && schedulerRaw !== "lpt") {
     throw new Error("scheduler_mode must be 'adaptive' or 'lpt'");
@@ -122,6 +125,7 @@ export function validateJob(kind: string, params: Record<string, unknown>): Vali
     backend,
     model_id,
     prompt,
+    ...(negative_prompt ? { negative_prompt } : {}),
     partition_mode,
     scheduler_mode: schedulerRaw,
   };
@@ -158,6 +162,9 @@ export function validateJob(kind: string, params: Record<string, unknown>): Vali
     }
     out.frames = frames;
     out.fps = fps;
+    if (Boolean(params.interpolate_x2)) {
+      out.interpolate_x2 = true;
+    }
   }
   return out;
 }
@@ -186,6 +193,7 @@ export function makeTasks(kind: "image" | "video", p: ValidatedParams): TaskSpec
           backend: p.backend,
           model_id: p.model_id,
           prompt: p.prompt,
+          ...(p.negative_prompt ? { negative_prompt: p.negative_prompt } : {}),
           width: w,
           height: h,
           seed: p.seed,
@@ -206,6 +214,7 @@ export function makeTasks(kind: "image" | "video", p: ValidatedParams): TaskSpec
             backend: p.backend,
             model_id: p.model_id,
             prompt: p.prompt,
+            ...(p.negative_prompt ? { negative_prompt: p.negative_prompt } : {}),
             width: w,
             height: h,
             seed: p.seed,
@@ -224,6 +233,7 @@ export function makeTasks(kind: "image" | "video", p: ValidatedParams): TaskSpec
             backend: p.backend,
             model_id: p.model_id,
             prompt: p.prompt,
+            ...(p.negative_prompt ? { negative_prompt: p.negative_prompt } : {}),
             width: w,
             height: h,
             seed: p.seed,
@@ -245,6 +255,7 @@ export function makeTasks(kind: "image" | "video", p: ValidatedParams): TaskSpec
           backend: p.backend,
           model_id: p.model_id,
           prompt: p.prompt,
+          ...(p.negative_prompt ? { negative_prompt: p.negative_prompt } : {}),
           width: w,
           height: h,
           seed: p.seed,
@@ -380,6 +391,32 @@ export function measureTemporalCoherence(framesPng: Buffer[]): {
     distantDelta,
     coherent: decoded.length <= 2 ? adjacentDelta < 0.25 : adjacentDelta <= distantDelta * 0.75 + 0.01,
   };
+}
+
+export function interpolateFrames(framesPng: Buffer[]): Buffer[] {
+  if (framesPng.length < 2) {
+    return [...framesPng];
+  }
+  const out: Buffer[] = [];
+  for (let i = 0; i < framesPng.length - 1; i++) {
+    const aBuf = framesPng[i];
+    const bBuf = framesPng[i + 1];
+    out.push(aBuf);
+    const a = PNG.sync.read(aBuf);
+    const b = PNG.sync.read(bBuf);
+    if (a.width === b.width && a.height === b.height) {
+      const mid = new PNG({ width: a.width, height: a.height });
+      for (let p = 0; p < a.data.length; p += 4) {
+        mid.data[p] = (a.data[p] + b.data[p]) >> 1;
+        mid.data[p + 1] = (a.data[p + 1] + b.data[p + 1]) >> 1;
+        mid.data[p + 2] = (a.data[p + 2] + b.data[p + 2]) >> 1;
+        mid.data[p + 3] = 255;
+      }
+      out.push(PNG.sync.write(mid, { deflateLevel: 1 }));
+    }
+  }
+  out.push(framesPng[framesPng.length - 1]);
+  return out;
 }
 
 export function assembleGif(framesPng: Buffer[], fps: number): Buffer {

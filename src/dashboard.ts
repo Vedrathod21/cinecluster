@@ -82,6 +82,17 @@ footer{margin-top:48px;text-align:center;font:italic 22px var(--cd-heading);colo
 
     <h2><small>02</small>Worker Nodes</h2>
     <div class="grid" id="nodes"></div>
+    <details class="card" style="margin-top:12px">
+      <summary class="k" style="cursor:pointer;color:var(--cd-gold)">+ Pair an Android (Termux) or Linux Worker on LAN</summary>
+      <div class="k" style="text-transform:none;margin-top:8px">
+        Start the host with <code>npx tsx server.ts --expose --tls --discover</code>, then run on your smartphone in Termux (pass your pairing key via environment variable, never as a CLI flag):
+      </div>
+      <div class="row" style="margin-top:8px">
+        <code id="pair-cmd" style="font:11px var(--cd-label);word-break:break-all;color:var(--cd-silver);flex:1"></code>
+        <button class="ghost" type="button" id="btn-copy-pair">Copy Command</button>
+      </div>
+      <div class="tag" id="pair-msg" style="margin-top:4px"></div>
+    </details>
 
     <h2><small>03</small>AI Engine &amp; Backends</h2>
     <div class="grid-2" id="ai-models"></div>
@@ -108,12 +119,24 @@ footer{margin-top:48px;text-align:center;font:italic 22px var(--cd-heading);colo
           <option value="adaptive">scheduler: adaptive EWMA</option>
           <option value="lpt">scheduler: LPT baseline</option>
         </select>
-        <input id="prompt" placeholder="Prompt conditioning (e.g. cosmic dynasty aurora)" size="30">
+        <input id="prompt" placeholder="Prompt conditioning (e.g. cosmic dynasty aurora)" size="26">
+        <input id="neg_prompt" placeholder="Negative prompt (optional)" size="20">
+        <select id="aspect" title="aspect ratio preset">
+          <option value="custom">aspect: custom</option>
+          <option value="640x360" selected>16:9 (640×360)</option>
+          <option value="512x512">1:1 (512×512)</option>
+          <option value="480x360">4:3 (480×360)</option>
+          <option value="360x640">9:16 (360×640)</option>
+          <option value="672x288">21:9 (672×288)</option>
+        </select>
         <input id="w" size="5" value="640" title="width">
         <input id="h" size="5" value="360" title="height">
         <input id="n" size="4" value="8" title="tiles / frames">
         <input id="fps" size="3" value="12" title="fps (video)">
         <input id="seed" size="4" value="11" title="seed">
+        <label class="k" style="display:flex;align-items:center;gap:4px;cursor:pointer">
+          <input id="interp" type="checkbox" style="margin:0"> 2× interp
+        </label>
         <button type="submit">Commission</button>
       </form>
       <div class="tag" id="msg" style="margin-top:8px"></div>
@@ -125,9 +148,14 @@ footer{margin-top:48px;text-align:center;font:italic 22px var(--cd-heading);colo
     <h2><small>06</small>Security, Telemetry &amp; Audit</h2>
     <div class="grid-2">
       <div class="card">
-        <div class="k">Security Posture &amp; Throughput</div>
+        <div class="row">
+          <div class="k">Security Posture &amp; Throughput</div>
+          <button class="ghost" id="btn-rotate-key" type="button">Rotate Worker Key</button>
+        </div>
         <div id="sec-panel" style="margin-top:8px"></div>
+        <div class="tag" id="sec-msg" style="margin-top:4px"></div>
         <svg id="lat-chart" class="chart" viewBox="0 0 320 72" preserveAspectRatio="none"></svg>
+        <div id="bench-panel" style="margin-top:10px"></div>
       </div>
       <div class="card">
         <div class="k">Recent Audit Events</div>
@@ -150,7 +178,7 @@ let sessionToken=null;
 let isSetupRequired=false;
 const blobCache=new Map();
 
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function card(k,v,sub=''){return \`<div class="card"><div class="k">\${esc(k)}</div><div class="v">\${esc(v)}</div>\${sub?\`<div class="k" style="margin-top:4px">\${esc(sub)}</div>\`:''}</div>\`}
 
 async function apiFetch(url,opts={}){
@@ -221,7 +249,7 @@ async function loadImagePreview(jobId,imgEl){
   imgEl.src=url;
 }
 
-window.downloadJob=async function(jobId,ext){
+async function downloadJob(jobId,ext){
   const r=await apiFetch('/api/jobs/'+encodeURIComponent(jobId)+'/'+encodeURIComponent(ext));
   if(!r.ok) return;
   const blob=await r.blob();
@@ -230,17 +258,58 @@ window.downloadJob=async function(jobId,ext){
   a.download=jobId+'.'+(ext==='image'?'png':ext);
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-};
+}
 
-window.revokeNode=async function(nodeId){
+async function revokeNode(nodeId){
   await apiFetch('/api/admin/nodes/'+encodeURIComponent(nodeId)+'/revoke',{method:'POST'});
   tick();
-};
+}
 
-window.toggleModel=async function(id,loaded){
+async function toggleModel(id,loaded){
   const act=loaded?'unload':'load';
   await apiFetch('/api/models/'+encodeURIComponent(id)+'/'+act,{method:'POST'});
   tick();
+}
+
+async function cancelJob(jobId){
+  await apiFetch('/api/jobs/'+encodeURIComponent(jobId)+'/cancel',{method:'POST'});
+  tick();
+}
+
+document.addEventListener('click',e=>{
+  const btn=e.target&&e.target.closest?e.target.closest('button[data-action]'):null;
+  if(!btn) return;
+  const act=btn.dataset.action;
+  if(act==='revoke-node') revokeNode(btn.dataset.id||'');
+  else if(act==='toggle-model') toggleModel(btn.dataset.id||'',btn.dataset.loaded==='true');
+  else if(act==='download-job') downloadJob(btn.dataset.id||'',btn.dataset.ext||'image');
+  else if(act==='cancel-job') cancelJob(btn.dataset.id||'');
+});
+
+$('btn-rotate-key').onclick=async()=>{
+  const r=await apiFetch('/api/admin/rotate-secret',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d=await r.json();
+  $('sec-msg').textContent=r.ok?'Worker pairing key rotated ('+d.worker_pairing_secret_preview+')':'Error: '+(d.error||'rotation failed');
+  tick();
+};
+
+$('btn-copy-pair').onclick=async()=>{
+  const cmd=$('pair-cmd').textContent||'';
+  try{
+    await navigator.clipboard.writeText(cmd);
+    $('pair-msg').textContent='Copied — replace <YOUR_WORKER_SECRET> before running on device.';
+  }catch{
+    $('pair-msg').textContent='Select and copy the command above manually.';
+  }
+};
+
+$('aspect').onchange=()=>{
+  const v=$('aspect').value;
+  if(v!=='custom'){
+    const [aw,ah]=v.split('x');
+    $('w').value=aw;
+    $('h').value=ah;
+  }
 };
 
 async function tick(){
@@ -252,7 +321,7 @@ async function tick(){
     $('metrics').innerHTML=
       card('Connected Workers',m.connected_devices,m.active_workers+' busy · '+m.total_cores+' cores')+
       card('RAM Capacity',(m.total_ram_mb||0)+' MB','SQLite WAL persisted')+
-      card('Jobs',m.completed_jobs+' done',m.running_jobs+' running · '+m.failed_jobs+' failed')+
+      card('Jobs',m.completed_jobs+' done',m.running_jobs+' running · '+m.failed_jobs+' failed'+(m.cancelled_jobs?' · '+m.cancelled_jobs+' cancelled':''))+
       card('Tasks',m.successful_tasks,m.requeues+' requeues · '+m.failed_tasks+' failed')+
       card('Throughput',m.throughput_tasks_per_min+' /m',m.generated_frames+' frames')+
       card('Compute Hours*',m.compute_hours_reported,'uptime '+m.uptime_s+'s');
@@ -265,7 +334,7 @@ async function tick(){
       <div class="k">bench \${esc(n.bench_ms??'?')}ms · ewma \${esc(n.ewma_ms_per_mpix??'?')}ms/MP</div>
       <div class="k">done \${esc(n.completed)} · fail \${esc(n.failed)} · seen \${esc(n.last_seen_s)}s</div>
       <div class="row" style="margin-top:8px"><span class="k">\${esc(n.backends.join(', '))}</span>
-      \${!n.revoked?\`<button class="ghost" onclick="revokeNode('\${esc(n.id)}')">Revoke</button>\`:''}</div>
+      \${!n.revoked?\`<button class="ghost" type="button" data-action="revoke-node" data-id="\${esc(n.id)}">Revoke</button>\`:''}</div>
     </div>\`).join('')||'<div class="card k">No nodes paired yet</div>';
 
     const models=(s.ai&&s.ai.models)||[];
@@ -274,28 +343,41 @@ async function tick(){
       <div class="k" style="margin-top:6px">\${esc(mod.id)} · backend=\${esc(mod.backend)} · minRAM=\${esc(mod.minRamMb)}MB</div>
       <div class="k">provider=\${esc(mod.executionProvider||'none')} · license=\${esc(mod.license)}</div>
       <div class="k" style="text-transform:none;margin-top:4px">\${esc(mod.statusMessage)}</div>
-      \${mod.backend==='onnx'&&mod.installed?\`<div style="margin-top:8px"><button class="ghost" onclick="toggleModel('\${esc(mod.id)}',\${mod.loaded})">\${mod.loaded?'Unload Model':'Preload Model'}</button></div>\`:''}
+      \${mod.backend==='onnx'&&mod.installed?\`<div style="margin-top:8px"><button class="ghost" type="button" data-action="toggle-model" data-id="\${esc(mod.id)}" data-loaded="\${mod.loaded?'true':'false'}">\${mod.loaded?'Unload Model':'Preload Model'}</button></div>\`:''}
     </div>\`).join('');
 
     $('jobs').innerHTML=s.jobs.map(j=>{
       const p=j.total?100*j.done/j.total:0;
       const outKind=j.outputs.includes('image')?'image':j.outputs.includes('gif')?'gif':null;
       const coh=j.params&&j.params.temporal_coherence;
+      const prov=(j.execution_providers&&j.execution_providers.length)?j.execution_providers.join(','):'';
+      const interpInfo=j.params&&j.params.interpolate_x2&&j.params.output_frames?' · interpolated '+j.params.rendered_frames+'→'+j.params.output_frames+'f':'';
       return \`<div class="card" style="margin-bottom:12px">
-        <div class="row"><b>\${esc(j.id)} · \${esc(j.model_id)}</b><span class="pill">\${esc(j.kind)} · \${esc(j.partition_mode)} · \${esc(j.status)}</span></div>
+        <div class="row">
+          <b>\${esc(j.id)} · \${esc(j.model_id)}</b>
+          <div class="row">
+            \${prov?\`<span class="pill ok">provider: \${esc(prov)}</span>\`:''}
+            <span class="pill">\${esc(j.kind)} · \${esc(j.partition_mode)} · \${esc(j.status)}</span>
+            \${j.status==='running'?\`<button class="ghost warn" type="button" data-action="cancel-job" data-id="\${esc(j.id)}">Cancel</button>\`:''}
+          </div>
+        </div>
         <div class="prog \${j.status=='done'?'done':''}"><i style="width:\${p}%"></i></div>
-        <div class="k">\${j.done}/\${j.total} tasks · \${j.elapsed_s}s \${j.eta_s?'(ETA '+j.eta_s+'s)':''} · sched=\${esc(j.scheduler_mode)} · per_node=\${esc(JSON.stringify(j.per_node))}</div>
+        <div class="k">\${j.done}/\${j.total} tasks · \${j.elapsed_s}s \${j.eta_s?'(ETA '+j.eta_s+'s)':''} · sched=\${esc(j.scheduler_mode)}\${esc(interpInfo)} · per_node=\${esc(JSON.stringify(j.per_node))}</div>
         \${j.prompt?\`<div class="k" style="text-transform:none">prompt: \${esc(j.prompt)}</div>\`:''}
+        \${j.params&&j.params.negative_prompt?\`<div class="k" style="text-transform:none">negative: \${esc(j.params.negative_prompt)}</div>\`:''}
         \${coh?\`<div class="k">temporal coherence: adj=\${esc(coh.adjacentDelta)} dist=\${esc(coh.distantDelta)} coherent=\${esc(coh.coherent)}</div>\`:''}
         \${j.error?\`<div class="k warn">error: \${esc(j.error)}</div>\`:''}
-        \${outKind?\`<img data-job="\${esc(j.id)}" alt="output"><div class="row" style="margin-top:8px">\${j.outputs.map(o=>\`<button class="ghost" onclick="downloadJob('\${esc(j.id)}','\${esc(o)}')">Download \${esc(o.toUpperCase())}</button>\`).join('')}</div>\`:''}
+        \${outKind?\`<img data-job="\${esc(j.id)}" alt="output"><div class="row" style="margin-top:8px">\${j.outputs.map(o=>\`<button class="ghost" type="button" data-action="download-job" data-id="\${esc(j.id)}" data-ext="\${esc(o)}">Download \${esc(o.toUpperCase())}</button>\`).join('')}</div>\`:''}
       </div>\`;
     }).join('');
 
     document.querySelectorAll('img[data-job]').forEach(el=>loadImagePreview(el.dataset.job,el));
 
     const sec=s.security||{};
-    $('sec-panel').innerHTML=\`<div class="k">TLS: \${sec.tls_enabled?'ACTIVE ('+esc((sec.tls_fingerprint||'').slice(0,16))+'...)':'PROXY/LOCAL'} · Sessions: \${esc(sec.active_sessions)}</div>
+    const pinArg=sec.tls_enabled&&sec.tls_fingerprint?' --pin-sha256 '+sec.tls_fingerprint:'';
+    $('pair-cmd').textContent='CINECLUSTER_WORKER_SECRET="<YOUR_WORKER_SECRET>" python3 android/termux/cinecluster_worker.py --discover'+pinArg;
+    const disk=s.ai&&s.ai.free_storage_mb!=null?s.ai.free_storage_mb+' MB free disk':'';
+    $('sec-panel').innerHTML=\`<div class="k">TLS: \${sec.tls_enabled?'ACTIVE ('+esc((sec.tls_fingerprint||'').slice(0,16))+'...)':'PROXY/LOCAL'} · Sessions: \${esc(sec.active_sessions)} \${disk?'· '+esc(disk):''}</div>
     <div class="k">Rate-limited: \${esc(sec.rate_limited_requests)} · Auth rejected: \${esc(sec.rejected_auth_requests)} · Active conns: \${esc(sec.active_connections)}/\${esc(sec.max_connections)}</div>\`;
 
     const attempts=(s.recent_attempts||[]).slice(0,20).reverse();
@@ -303,6 +385,13 @@ async function tick(){
       const maxMs=Math.max(1,...attempts.map(a=>a.render_ms||1));
       const pts=attempts.map((a,i)=>((i/(attempts.length-1))*310+5)+','+(66-((a.render_ms||1)/maxMs)*56)).join(' ');
       $('lat-chart').innerHTML=\`<polyline fill="none" stroke="#C8A96B" stroke-width="2" points="\${pts}"/>\`;
+    }
+
+    if(s.benchmarks&&Array.isArray(s.benchmarks.results)&&s.benchmarks.results.length){
+      $('bench-panel').innerHTML=\`<div class="k" style="margin-bottom:4px">Measured Single-Host Benchmarks (power: not measured)</div>
+      <table><thead><tr><th>Run</th><th>Single</th><th>Dist</th><th>Speedup</th></tr></thead><tbody>\`+
+      s.benchmarks.results.map(b=>\`<tr><td>\${esc(b.name)}</td><td>\${esc(b.single_device_ms)}ms</td><td>\${esc(b.distributed_ms)}ms</td><td>\${esc(b.speedup)}×</td></tr>\`).join('')+
+      \`</tbody></table>\`;
     }
 
     $('audit-body').innerHTML=(s.audit_events||[]).slice(0,10).map(ev=>\`<tr>
@@ -324,9 +413,10 @@ $('f').onsubmit=async e=>{
     model_id:modelId,
     partition_mode:$('partition_mode').value,
     scheduler_mode:$('scheduler_mode').value,
-    prompt:$('prompt').value
+    prompt:$('prompt').value,
+    negative_prompt:$('neg_prompt').value
   };
-  if(k==='image'){params.tiles=n;}else{params.frames=n;params.fps=+$('fps').value;}
+  if(k==='image'){params.tiles=n;}else{params.frames=n;params.fps=+$('fps').value;params.interpolate_x2=$('interp').checked;}
   const r=await apiFetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,params})});
   const j=await r.json();
   $('msg').textContent=r.ok?'Queued '+j.job_id:('Error: '+j.error);

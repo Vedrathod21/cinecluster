@@ -51,6 +51,7 @@ export class Worker {
 
   private stopping = false;
   private hbTimer: NodeJS.Timeout | null = null;
+  private currentAbort: AbortController | null = null;
 
   constructor(opts: WorkerOptions) {
     this.name = opts.name;
@@ -174,6 +175,7 @@ export class Worker {
 
   stop(): void {
     this.stopping = true;
+    this.currentAbort?.abort();
     if (this.hbTimer) {
       clearInterval(this.hbTimer);
       this.hbTimer = null;
@@ -194,11 +196,17 @@ export class Worker {
 
     this.hbTimer = setInterval(() => {
       if (this.stopping || !this.nodeId) return;
-      void this.post("/api/heartbeat", {
+      void this.post<{ ok: boolean; cancelled?: boolean }>("/api/heartbeat", {
         node_id: this.nodeId,
         task_id: this.currentTaskId,
         telemetry: this.telemetryFn(),
-      }).catch(() => {});
+      })
+        .then((hb) => {
+          if (hb.cancelled && this.currentAbort) {
+            this.currentAbort.abort();
+          }
+        })
+        .catch(() => {});
     }, this.heartbeatMs);
     this.hbTimer.unref();
 
@@ -263,13 +271,17 @@ export class Worker {
       idempotency_key: newId("idem"),
     };
 
+    this.currentAbort = new AbortController();
     try {
       if (this.faultMode === "always_fail") {
         throw new Error("injected worker fault");
       }
       const payload = task.payload;
       const backend = getBackend(payload.backend ?? "procedural");
-      const rendered = await backend.render(payload);
+      const rendered = await backend.render(payload, this.currentAbort.signal);
+      if (this.currentAbort.signal.aborted) {
+        return;
+      }
       if (this.speedPenaltyMs > 0) {
         await sleep(this.speedPenaltyMs);
       }
@@ -281,10 +293,17 @@ export class Worker {
       body.png_b64 = png.toString("base64");
       body.sha256 = sha256;
       body.render_ms = Math.round((performance.now() - t0) * 100) / 100;
+      body.execution_provider = rendered.executionProvider;
+      body.reported_model_id = rendered.modelId;
     } catch (e) {
+      if (this.currentAbort.signal.aborted) {
+        return;
+      }
       body.ok = false;
       body.error = e instanceof Error ? e.message : String(e);
       this.lastError = String(body.error);
+    } finally {
+      this.currentAbort = null;
     }
 
     try {

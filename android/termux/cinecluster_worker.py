@@ -13,6 +13,7 @@ import os
 import secrets
 import shutil
 import signal
+import socket
 import ssl
 import subprocess
 import sys
@@ -180,15 +181,116 @@ def http_json(method: str, url: str, body=None, token=None, ca_cert=None, pin_sh
         conn.close()
 
 
+def discover_controller(port: int = 48655, timeout: float = 1.5):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.settimeout(timeout)
+        sock.sendto(b"CINECLUSTER/2:DISCOVER", ("255.255.255.255", port))
+        data, (addr, _) = sock.recvfrom(4096)
+        info = json.loads(data.decode("utf-8"))
+        if info.get("magic") != "CINECLUSTER/2":
+            return None
+        tls_port = int(info.get("tls_port") or 0)
+        http_port = int(info.get("port") or 3000)
+        url = f"https://{addr}:{tls_port}" if tls_port > 0 else f"http://{addr}:{http_port}"
+        return {"url": url, "name": info.get("name"), "tls_fingerprint": info.get("tls_fingerprint")}
+    except OSError:
+        return None
+    finally:
+        sock.close()
+
+
+def render_procedural_tile(w: int, h: int, y0: int, y1: int, seed: int, t: float):
+    import numpy as np
+
+    def lattice_hash(ix, iy, s):
+        hv = (
+            (ix.astype(np.uint32) * np.uint32(0x9E3779B1))
+            + (iy.astype(np.uint32) * np.uint32(0x85EBCA77))
+            + np.uint32(s & 0xFFFFFFFF) * np.uint32(0xC2B2AE3D)
+        )
+        hv = hv ^ (hv >> np.uint32(15))
+        hv = hv * np.uint32(0x2C1B3C6D)
+        hv = hv ^ (hv >> np.uint32(12))
+        hv = hv * np.uint32(0x297A2D39)
+        hv = hv ^ (hv >> np.uint32(15))
+        return (hv & np.uint32(0xFFFFFF)).astype(np.float64) / 16777216.0
+
+    def vnoise(px, py, s):
+        ix = np.floor(px).astype(np.int64)
+        iy = np.floor(py).astype(np.int64)
+        fx = px - ix
+        fy = py - iy
+        u = fx * fx * (3.0 - 2.0 * fx)
+        v = fy * fy * (3.0 - 2.0 * fy)
+        a = lattice_hash(ix, iy, s)
+        b = lattice_hash(ix + 1, iy, s)
+        c = lattice_hash(ix, iy + 1, s)
+        d = lattice_hash(ix + 1, iy + 1, s)
+        return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v
+
+    def fbm(px, py, s, octaves):
+        total = np.zeros_like(px, dtype=np.float64)
+        amp = 0.5
+        norm = 0.0
+        x, y = px.copy(), py.copy()
+        for o in range(octaves):
+            total += amp * vnoise(x + 17.31 * o, y + 9.77 * o, s + 101 * o)
+            norm += amp
+            x *= 2.0
+            y *= 2.0
+            amp *= 0.5
+        return total / norm
+
+    scale = 4.0 / h
+    ys = np.arange(y0, y1, dtype=np.float64)[:, None]
+    xs = np.arange(0, w, dtype=np.float64)[None, :]
+    px = np.broadcast_to(xs * scale, (y1 - y0, w))
+    py = np.broadcast_to(ys * scale, (y1 - y0, w))
+    qx = fbm(px + 0.9 * t, py, seed, 3)
+    qy = fbm(px + 5.2, py + 1.3 - 0.6 * t, seed + 7, 3)
+    n = np.clip((fbm(px + 2.2 * qx, py + 2.2 * qy, seed + 13, 4) - 0.32) * 1.45, 0.0, 1.0)
+    n = n * n * (3.0 - 2.0 * n)
+
+    stops = np.array([0.0, 0.3, 0.55, 0.75, 0.9, 1.0])
+    colors = np.array([
+        [0x03, 0x05, 0x09],
+        [0x08, 0x0F, 0x1D],
+        [0x31, 0x5D, 0x91],
+        [0x65, 0x50, 0xA0],
+        [0xAA, 0xB7, 0xC8],
+        [0xC8, 0xA9, 0x6B],
+    ], dtype=np.float64)
+    rgb = np.stack([np.interp(n, stops, colors[:, c]) for c in range(3)], axis=-1)
+
+    star = lattice_hash(np.broadcast_to(xs.astype(np.int64), (y1 - y0, w)), np.broadcast_to(ys.astype(np.int64), (y1 - y0, w)), seed + 999)
+    boost = np.where(star > 0.9985, ((star - 0.9985) / 0.0015) * 200.0 * (1.0 - n), 0.0)[..., None]
+    vx = xs / max(w - 1, 1) - 0.5
+    vy = ys / max(h - 1, 1) - 0.5
+    vig = (1.0 - 0.9 * (vx * vx + vy * vy))[..., None]
+    return np.clip(np.rint((rgb + boost) * vig), 0, 255).astype(np.uint8)
+
+
 def main():
     ap = argparse.ArgumentParser(description="CINECLUSTER Android/Termux Worker")
     ap.add_argument("--name", default=os.uname().nodename if hasattr(os, "uname") else "termux-node")
     ap.add_argument("--controller", help="Controller URL (https://... or http://...)")
+    ap.add_argument("--discover", action="store_true", help="Auto-discover controller via UDP LAN broadcast (port 48655)")
     ap.add_argument("--secret-file", help="Path to file containing worker pairing secret")
     ap.add_argument("--ca-cert", help="Path to controller TLS certificate")
     ap.add_argument("--pin-sha256", help="Expected SHA-256 hex certificate fingerprint")
     ap.add_argument("--check", action="store_true", help="Run environment compatibility check and exit")
     args = ap.parse_args()
+
+    if args.discover and not args.controller:
+        found = discover_controller()
+        if found:
+            args.controller = found["url"]
+            print(f"DISCOVERED controller={args.controller} name={found.get('name')}", flush=True)
+        elif not args.check:
+            print("ERROR: no CINECLUSTER controller responded to UDP discovery on port 48655", file=sys.stderr)
+            return 2
 
     if args.check:
         print(json.dumps(check_environment(args.controller), indent=2))
@@ -242,7 +344,9 @@ def main():
                 raise RuntimeError(f"Termux Python worker supports 'procedural' only unless onnxruntime is installed (got {payload.get('backend')})")
             w, h = int(payload["width"]), int(payload["height"])
             y0, y1 = payload.get("region", [0, h])
-            arr = np.zeros((y1 - y0, w, 3), dtype=np.uint8)
+            seed = int(payload.get("seed", 0))
+            t_val = float(payload.get("t", 0.0))
+            arr = render_procedural_tile(w, h, y0, y1, seed, t_val)
             buf = io.BytesIO()
             Image.fromarray(arr, "RGB").save(buf, "PNG")
             png = buf.getvalue()
@@ -255,6 +359,8 @@ def main():
                 "png_b64": base64.b64encode(png).decode(),
                 "sha256": hashlib.sha256(png).hexdigest(),
                 "render_ms": round((time.perf_counter() - t0) * 1000, 2),
+                "execution_provider": "cpu-py",
+                "reported_model_id": "procedural",
             }, token=token, ca_cert=args.ca_cert, pin_sha256=args.pin_sha256)
         except Exception as e:
             print(f"worker loop notice: {e}", file=sys.stderr)

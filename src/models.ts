@@ -150,7 +150,13 @@ export class ModelManager {
     if (spec.backend !== "onnx" || !spec.weightsPath) {
       throw new ModelValidationError(`Model '${modelId}' is not an ONNX model`);
     }
-    const resolved = path.resolve(spec.weightsPath);
+    const baseDir = path.resolve(process.cwd());
+    const resolved = path.resolve(baseDir, spec.weightsPath);
+    if (!resolved.startsWith(baseDir + path.sep)) {
+      throw new ModelValidationError(
+        `Model '${modelId}' weightsPath escapes allowed workspace directory`
+      );
+    }
     if (!fs.existsSync(resolved)) {
       throw new ModelWeightsMissingError(modelId, spec.weightsPath);
     }
@@ -279,7 +285,16 @@ export class ModelManager {
   healthCheck() {
     const onnxProviders = this.getOnnxProviders();
     const pt = this.probePyTorch();
+    let freeStorageMb: number | null = null;
+    try {
+      const st = fs.statfsSync(path.dirname(this.manifestPath));
+      freeStorageMb = Math.floor((Number(st.bavail) * Number(st.bsize)) / (1024 * 1024));
+    } catch {
+      freeStorageMb = null;
+    }
     return {
+      free_storage_mb: freeStorageMb,
+      free_ram_mb: Math.floor(os.freemem() / (1024 * 1024)),
       backends: {
         procedural: { healthy: true, detail: "deterministic reference active" },
         onnx: {

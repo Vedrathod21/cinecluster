@@ -22,6 +22,13 @@ export function ensureTlsMaterial(tlsDir = "data/tls", extraSans: string[] = [])
   const keyPath = path.join(resolvedDir, "server.key");
   const certPath = path.join(resolvedDir, "server.crt");
 
+  const SAN_PATTERN = /^(DNS:[A-Za-z0-9.-]{1,253}|IP:[0-9a-fA-F:.]{2,45})$/;
+  for (const entry of extraSans) {
+    if (!SAN_PATTERN.test(entry)) {
+      throw new Error(`Invalid TLS Subject Alternative Name: '${entry}'`);
+    }
+  }
+
   if (!fs.existsSync(keyPath) || !fs.existsSync(certPath)) {
     const sans = ["DNS:localhost", "IP:127.0.0.1", ...extraSans].join(",");
     const confPath = path.join(resolvedDir, "openssl.cnf");

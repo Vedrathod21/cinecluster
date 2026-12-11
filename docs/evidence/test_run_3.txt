@@ -1,210 +1,262 @@
+
+> cinecluster@0.1.0 test
+> node --test tests/*.test.ts
+
 TAP version 13
 # Subtest: procedural backend is deterministic and seed-sensitive
 ok 1 - procedural backend is deterministic and seed-sensitive
   ---
-  duration_ms: 65.758157
+  duration_ms: 51.885058
   type: 'test'
   ...
 # Subtest: procedural tile splits equal single-node full render bit-exactly (1, 3, 7, 64 splits)
 ok 2 - procedural tile splits equal single-node full render bit-exactly (1, 3, 7, 64 splits)
   ---
-  duration_ms: 243.482752
+  duration_ms: 226.438122
   type: 'test'
   ...
 # Subtest: splitRows covers entire image without gaps or overlaps
 ok 3 - splitRows covers entire image without gaps or overlaps
   ---
-  duration_ms: 0.552449
+  duration_ms: 0.533335
   type: 'test'
   ...
 # Subtest: video temporal coherence: adjacent frames differ much less than distant frames
 ok 4 - video temporal coherence: adjacent frames differ much less than distant frames
   ---
-  duration_ms: 64.128419
+  duration_ms: 59.771142
   type: 'test'
   ...
 # Subtest: ONNX Runtime backend loads real .onnx weights, validates tensors, and executes inference
 ok 5 - ONNX Runtime backend loads real .onnx weights, validates tensors, and executes inference
   ---
-  duration_ms: 86.533617
+  duration_ms: 65.511664
   type: 'test'
   ...
 # Subtest: uninstalled AI diffusion model strictly fails without procedural fallback
 ok 6 - uninstalled AI diffusion model strictly fails without procedural fallback
   ---
-  duration_ms: 1.045767
+  duration_ms: 1.241425
   type: 'test'
   ...
 # Subtest: OOM memory guard blocks loading when required RAM exceeds free RAM
 ok 7 - OOM memory guard blocks loading when required RAM exceeds free RAM
   ---
-  duration_ms: 1.735883
+  duration_ms: 2.078436
   type: 'test'
   ...
 # Subtest: PyTorch backend probes honestly and does not fabricate inference
 ok 8 - PyTorch backend probes honestly and does not fabricate inference
   ---
-  duration_ms: 35.042377
+  duration_ms: 87.447914
   type: 'test'
   ...
 # Subtest: fake sysfs and procfs hardware probes parse accurately and return null when absent
 ok 9 - fake sysfs and procfs hardware probes parse accurately and return null when absent
   ---
-  duration_ms: 10.292071
+  duration_ms: 15.122472
   type: 'test'
   ...
 # Subtest: detectPlatform recognizes Android Termux environment
 ok 10 - detectPlatform recognizes Android Termux environment
   ---
-  duration_ms: 2.12699
+  duration_ms: 0.318521
   type: 'test'
   ...
 # Subtest: HMAC proof verification rejects wrong secret, tampered name, and stale timestamps
 ok 11 - HMAC proof verification rejects wrong secret, tampered name, and stale timestamps
   ---
-  duration_ms: 20.358789
+  duration_ms: 2.900661
   type: 'test'
   ...
 # Subtest: scrypt passcode hashing and verification
 ok 12 - scrypt passcode hashing and verification
   ---
-  duration_ms: 303.797408
+  duration_ms: 211.615156
   type: 'test'
   ...
-# (node:663) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:632) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: unauthenticated access to status, jobs, outputs, models, and audit is rejected (401)
 ok 13 - unauthenticated access to status, jobs, outputs, models, and audit is rejected (401)
   ---
-  duration_ms: 120.227339
+  duration_ms: 113.808703
   type: 'test'
   ...
 # Subtest: first-run admin setup claims scrypt passcode once and supports login/logout
 ok 14 - first-run admin setup claims scrypt passcode once and supports login/logout
   ---
-  duration_ms: 403.732962
+  duration_ms: 328.191531
   type: 'test'
   ...
 # Subtest: replay nonce protection rejects replayed /api/register requests
 ok 15 - replay nonce protection rejects replayed /api/register requests
   ---
-  duration_ms: 15.209707
+  duration_ms: 18.053804
   type: 'test'
   ...
 # Subtest: per-IP rate limiter returns 429 when threshold is exceeded
 ok 16 - per-IP rate limiter returns 429 when threshold is exceeded
   ---
-  duration_ms: 21.887312
+  duration_ms: 18.945587
   type: 'test'
   ...
 # Subtest: node token revocation immediately invalidates node and requeues leased task
 ok 17 - node token revocation immediately invalidates node and requeues leased task
   ---
-  duration_ms: 24.952069
+  duration_ms: 27.816388
   type: 'test'
   ...
 # Subtest: authenticated TLS transport with SHA-256 certificate pinning accepts valid pin and rejects wrong pin
 ok 18 - authenticated TLS transport with SHA-256 certificate pinning accepts valid pin and rejects wrong pin
   ---
-  duration_ms: 419.603515
+  duration_ms: 373.796244
   type: 'test'
   ...
-# (node:678) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:647) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: SQLite persistence survives controller restart and recovers jobs, outputs, and expired leases
 ok 19 - SQLite persistence survives controller restart and recovers jobs, outputs, and expired leases
   ---
-  duration_ms: 433.61347
+  duration_ms: 454.477641
   type: 'test'
   ...
 # Subtest: concurrency & lease safeguards: stale results, mismatched heartbeats, and duplicate results are rejected
 ok 20 - concurrency & lease safeguards: stale results, mismatched heartbeats, and duplicate results are rejected
   ---
-  duration_ms: 516.166965
+  duration_ms: 517.528358
   type: 'test'
   ...
 # Subtest: re-registration invalidates old token and requeues abandoned in-flight task
 ok 21 - re-registration invalidates old token and requeues abandoned in-flight task
   ---
-  duration_ms: 4.481539
+  duration_ms: 4.108822
   type: 'test'
   ...
 # Subtest: bounded retries fail job after maxAttempts and corrupt payloads are rejected
 ok 22 - bounded retries fail job after maxAttempts and corrupt payloads are rejected
   ---
-  duration_ms: 4.730571
+  duration_ms: 4.348906
   type: 'test'
   ...
-# (node:690) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:659) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: two workers render distributed procedural PNG bit-identical to single-node render
 ok 23 - two workers render distributed procedural PNG bit-identical to single-node render
   ---
-  duration_ms: 4309.253207
+  duration_ms: 4372.653125
   type: 'test'
   ...
 # Subtest: distributed ONNX inference job with tiled_overlap produces valid blended PNG
 ok 24 - distributed ONNX inference job with tiled_overlap produces valid blended PNG
   ---
-  duration_ms: 4168.463646
+  duration_ms: 4188.442941
   type: 'test'
   ...
 # Subtest: distributed video job produces valid GIF and temporal coherence metadata
 ok 25 - distributed video job produces valid GIF and temporal coherence metadata
   ---
-  duration_ms: 4101.642914
+  duration_ms: 4142.169836
   type: 'test'
   ...
 # Subtest: worker crash recovery (drop_result) and thermal/battery gates
 ok 26 - worker crash recovery (drop_result) and thermal/battery gates
   ---
-  duration_ms: 4467.229173
+  duration_ms: 4470.799865
   type: 'test'
   ...
 # Subtest: adaptive scheduler avoids assigning largest task to slow node when faster idle node exists
 ok 27 - adaptive scheduler avoids assigning largest task to slow node when faster idle node exists
   ---
-  duration_ms: 0.676855
+  duration_ms: 0.783192
   type: 'test'
   ...
 # Subtest: Android/Termux worker --check diagnostics execute cleanly in Python
 ok 28 - Android/Termux worker --check diagnostics execute cleanly in Python
   ---
-  duration_ms: 82.919293
+  duration_ms: 110.168074
   type: 'test'
   ...
 # Subtest: BLOCKED (hardware-dependent): physical Android phone acceptance over Wi-Fi
 ok 29 - BLOCKED (hardware-dependent): physical Android phone acceptance over Wi-Fi # SKIP BLOCKED: No physical Android device connected in container sandbox
   ---
-  duration_ms: 0.291168
+  duration_ms: 0.265807
   type: 'test'
   ...
-# (node:702) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:671) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: concurrency stress: 4 workers racing on 12 tasks never duplicate or drop a task
 ok 30 - concurrency stress: 4 workers racing on 12 tasks never duplicate or drop a task
   ---
-  duration_ms: 4260.740016
+  duration_ms: 4316.668884
   type: 'test'
   ...
 # Subtest: security & validation gates reject malformed JSON, invalid dimensions, and invalid tile splits
 ok 31 - security & validation gates reject malformed JSON, invalid dimensions, and invalid tile splits
   ---
-  duration_ms: 32.591691
+  duration_ms: 36.535362
   type: 'test'
   ...
 # Subtest: regression gate: cine-neural-v1 refuses invalid tiled_exact only if disallowed, and allows tiled_overlap/full_image
 ok 32 - regression gate: cine-neural-v1 refuses invalid tiled_exact only if disallowed, and allows tiled_overlap/full_image
   ---
-  duration_ms: 0.529557
+  duration_ms: 0.531576
   type: 'test'
   ...
-1..32
-# tests 32
+# Subtest: phase 1 bug \#1 regression: lease expires after worker loses token and cannot renew heartbeat
+ok 33 - phase 1 bug \#1 regression: lease expires after worker loses token and cannot renew heartbeat
+  ---
+  duration_ms: 324.742173
+  type: 'test'
+  ...
+# Subtest: phase 1 bug \#2 regression: registration telemetry applies thermal and battery throttle immediately before first heartbeat
+ok 34 - phase 1 bug \#2 regression: registration telemetry applies thermal and battery throttle immediately before first heartbeat
+  ---
+  duration_ms: 8.027034
+  type: 'test'
+  ...
+# Subtest: job cancellation transitions running job and tasks to cancelled, flags heartbeat, and rejects late results
+ok 35 - job cancellation transitions running job and tasks to cancelled, flags heartbeat, and rejects late results
+  ---
+  duration_ms: 21.111324
+  type: 'test'
+  ...
+# Subtest: mandatory lease_token enforcement rejects result when lease_token is omitted on a leased task
+ok 36 - mandatory lease_token enforcement rejects result when lease_token is omitted on a leased task
+  ---
+  duration_ms: 7.367341
+  type: 'test'
+  ...
+# Subtest: execution_provider provenance distinguishes procedural (cpu-js) from onnx (cpu)
+ok 37 - execution_provider provenance distinguishes procedural (cpu-js) from onnx (cpu)
+  ---
+  duration_ms: 70.75594
+  type: 'test'
+  ...
+# Subtest: negative_prompt deterministically alters ONNX cine-neural-v1 inference output
+ok 38 - negative_prompt deterministically alters ONNX cine-neural-v1 inference output
+  ---
+  duration_ms: 9.187392
+  type: 'test'
+  ...
+# Subtest: video interpolateFrames expands N keyframes to 2N-1 smooth frames
+ok 39 - video interpolateFrames expands N keyframes to 2N-1 smooth frames
+  ---
+  duration_ms: 19.676076
+  type: 'test'
+  ...
+# Subtest: security confinement blocks TLS extraSans injection and escaping model weightsPath
+ok 40 - security confinement blocks TLS extraSans injection and escaping model weightsPath
+  ---
+  duration_ms: 3.601632
+  type: 'test'
+  ...
+1..40
+# tests 40
 # suites 0
-# pass 31
+# pass 39
 # fail 0
 # cancelled 0
 # skipped 1
 # todo 0
-# duration_ms 18554.923298
+# duration_ms 18703.378173

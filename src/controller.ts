@@ -7,6 +7,7 @@ import {
   assembleGif,
   assembleMp4,
   decodePng,
+  interpolateFrames,
   makeTasks,
   measureTemporalCoherence,
   stitch,
@@ -16,7 +17,7 @@ import {
   type ValidatedParams,
 } from "./jobs.ts";
 import { defaultModelManager } from "./models.ts";
-import { newId, newToken, sha256Hex, VERSION, verifyProof } from "./protocol.ts";
+import { newId, newToken, sha256Hex, timingSafeEqualStr, VERSION, verifyProof } from "./protocol.ts";
 import { pickTaskForNode, updateEwmaThroughput } from "./scheduler.ts";
 import {
   AuthManager,
@@ -281,7 +282,7 @@ export class Controller {
       row.revoked === 1 ||
       row.token_expires_at <= now ||
       !token ||
-      sha256Hex(token) !== row.token_hash
+      !timingSafeEqualStr(sha256Hex(token), row.token_hash)
     ) {
       this.auth.rejectedAuthCount += 1;
       this.db.recordAudit(id || "unknown", ip, "node_auth", id || "unknown", "denied");
@@ -320,6 +321,7 @@ export class Controller {
     const throttled = this.isThrottled(tel) ? 1 : 0;
     const taskId = typeof body.task_id === "string" ? body.task_id : null;
 
+    let activeTaskId: string | null = null;
     this.db.runInTransaction(() => {
       this.db.db
         .prepare("UPDATE nodes SET last_seen = ?, online = 1, telemetry_json = ?, throttled = ? WHERE id = ?")
@@ -330,7 +332,8 @@ export class Controller {
         .prepare("SELECT current_task_id FROM nodes WHERE id = ?")
         .get(node.id) as { current_task_id: string | null } | undefined;
 
-      if (taskId && freshNode?.current_task_id === taskId) {
+      activeTaskId = freshNode?.current_task_id ?? null;
+      if (taskId && activeTaskId === taskId) {
         this.db.db
           .prepare(
             "UPDATE tasks SET lease_expires = ? WHERE id = ? AND node_id = ? AND status = 'leased'"
@@ -338,7 +341,12 @@ export class Controller {
           .run(now + this.leaseS, taskId, node.id);
       }
     });
-    return { ok: true, throttled: Boolean(throttled) };
+    return {
+      ok: true,
+      throttled: Boolean(throttled),
+      active_task_id: activeTaskId,
+      cancelled: Boolean(taskId && activeTaskId !== taskId),
+    };
   }
 
   async poll(node: NodeRow, body: Record<string, unknown>) {
@@ -489,7 +497,7 @@ export class Controller {
       if (!task) {
         throw new BadRequestError("unknown task");
       }
-      if (task.status === "done" || task.status === "failed") {
+      if (task.status === "done" || task.status === "failed" || task.status === "cancelled") {
         this.db.recordAudit(node.name, ip, "task_result", task.id, "rejected", {
           reason: `already_${task.status}`,
         });
@@ -502,11 +510,11 @@ export class Controller {
         });
         return { accepted: false, reason: "stale result: worker does not hold active lease" };
       }
-      if (leaseToken && task.lease_token && leaseToken !== task.lease_token) {
+      if (task.lease_token && leaseToken !== task.lease_token) {
         this.db.recordAudit(node.name, ip, "task_result", task.id, "rejected", {
           reason: "stale_lease_token",
         });
-        return { accepted: false, reason: "stale lease token" };
+        return { accepted: false, reason: "stale or missing lease token" };
       }
       if (idempotencyKey && task.idempotency_key === idempotencyKey) {
         return { accepted: false, reason: "duplicate idempotency key" };
@@ -543,13 +551,20 @@ export class Controller {
       }
 
       const renderMs = Math.max(0, Number(body.render_ms ?? 0) || 0);
+      const payloadMeta = JSON.parse(task.payload_json) as RenderPayload;
+      const rawProvider =
+        typeof body.execution_provider === "string" && body.execution_provider.trim().length > 0
+          ? body.execution_provider.trim().slice(0, 32)
+          : payloadMeta.backend === "onnx"
+            ? "cpu"
+            : "cpu-js";
       const taskUpdate = this.db.db
         .prepare(
           `UPDATE tasks
-           SET status = 'done', result_png = ?, render_ms = ?, idempotency_key = ?, error = NULL
+           SET status = 'done', result_png = ?, render_ms = ?, idempotency_key = ?, execution_provider = ?, error = NULL
            WHERE id = ? AND status = 'leased' AND node_id = ?`
         )
-        .run(pngBuf, renderMs, idempotencyKey, task.id, node.id);
+        .run(pngBuf, renderMs, idempotencyKey, rawProvider, task.id, node.id);
 
       if (Number(taskUpdate.changes) !== 1) {
         return { accepted: false, reason: "concurrent lease state change" };
@@ -572,12 +587,12 @@ export class Controller {
 
       this.db.db
         .prepare(
-          "UPDATE task_attempts SET finished_at = ?, status = 'done', render_ms = ? WHERE task_id = ? AND node_id = ? AND attempt = ? AND finished_at IS NULL"
+          "UPDATE task_attempts SET finished_at = ?, status = 'done', render_ms = ?, execution_provider = ? WHERE task_id = ? AND node_id = ? AND attempt = ? AND finished_at IS NULL"
         )
-        .run(now, renderMs, task.id, node.id, task.attempts);
+        .run(now, renderMs, rawProvider, task.id, node.id, task.attempts);
 
       finishedJobId = task.job_id;
-      return { accepted: true };
+      return { accepted: true, execution_provider: rawProvider };
     });
 
     if (finishedJobId) {
@@ -680,6 +695,50 @@ export class Controller {
     return jobId;
   }
 
+  cancelJob(jobId: string, actor = "admin", ip = "local"): { found: boolean; cancelled: boolean } {
+    const now = Date.now() / 1000;
+    const outcome = this.db.runInTransaction(() => {
+      const job = this.db.db
+        .prepare("SELECT status FROM jobs WHERE id = ?")
+        .get(jobId) as { status: string } | undefined;
+      if (!job) return { found: false, cancelled: false };
+      if (job.status !== "running") return { found: true, cancelled: false };
+
+      this.db.db
+        .prepare(
+          "UPDATE nodes SET current_task_id = NULL WHERE current_task_id IN (SELECT id FROM tasks WHERE job_id = ? AND status = 'leased')"
+        )
+        .run(jobId);
+
+      this.db.db
+        .prepare(
+          `UPDATE tasks
+           SET status = 'cancelled', node_id = NULL, lease_expires = 0, lease_token = NULL, error = 'cancelled by operator'
+           WHERE job_id = ? AND status IN ('queued', 'leased')`
+        )
+        .run(jobId);
+
+      this.db.db
+        .prepare(
+          "UPDATE task_attempts SET finished_at = ?, status = 'cancelled', error = 'cancelled by operator' WHERE job_id = ? AND finished_at IS NULL"
+        )
+        .run(now, jobId);
+
+      this.db.db
+        .prepare(
+          "UPDATE jobs SET status = 'cancelled', finished_at = ?, error = 'cancelled by operator' WHERE id = ? AND status = 'running'"
+        )
+        .run(now, jobId);
+
+      this.db.recordAudit(actor, ip, "cancel_job", jobId, "success");
+      return { found: true, cancelled: true };
+    });
+    if (outcome.cancelled) {
+      this.notifyAll();
+    }
+    return outcome;
+  }
+
   private maybeFinishJob(jobId: string): void {
     const job = this.db.db
       .prepare("SELECT * FROM jobs WHERE id = ?")
@@ -721,7 +780,8 @@ export class Controller {
           .run(Date.now() / 1000, JSON.stringify(["image"]), jobId);
       });
     } else {
-      const frames = tasks.map((t) => Buffer.from(t.result_png!));
+      const rawFrames = tasks.map((t) => Buffer.from(t.result_png!));
+      const frames = p.interpolate_x2 && rawFrames.length >= 2 ? interpolateFrames(rawFrames) : rawFrames;
       const fps = p.fps ?? 12;
       const gif = assembleGif(frames, fps);
       const coherence = measureTemporalCoherence(frames);
@@ -735,7 +795,12 @@ export class Controller {
             "INSERT OR REPLACE INTO job_outputs (job_id, name, mime, data) VALUES (?, 'gif', 'image/gif', ?)"
           )
           .run(jobId, gif);
-        const updatedParams = { ...p, temporal_coherence: coherence };
+        const updatedParams = {
+          ...p,
+          temporal_coherence: coherence,
+          rendered_frames: rawFrames.length,
+          output_frames: frames.length,
+        };
         this.db.db
           .prepare(
             "UPDATE jobs SET status = 'done', finished_at = ?, outputs_json = ?, params_json = ? WHERE id = ?"
@@ -841,16 +906,18 @@ export class Controller {
 
   jobView(j: JobRow) {
     const tasks = this.db.db
-      .prepare("SELECT status, node_id, attempts, render_ms FROM tasks WHERE job_id = ?")
+      .prepare("SELECT status, node_id, attempts, render_ms, execution_provider FROM tasks WHERE job_id = ?")
       .all(j.id) as unknown as Array<{
       status: string;
       node_id: string | null;
       attempts: number;
       render_ms: number;
+      execution_provider: string | null;
     }>;
     const done = tasks.filter((t) => t.status === "done").length;
     const end = j.finished_at ?? Date.now() / 1000;
     const perNode: Record<string, number> = {};
+    const providers = new Set<string>();
     const nodeNames = new Map<string, string>();
     const allNodes = this.db.db
       .prepare("SELECT id, name FROM nodes")
@@ -864,6 +931,9 @@ export class Controller {
         const name = nodeNames.get(t.node_id) ?? t.node_id;
         perNode[name] = (perNode[name] ?? 0) + 1;
         avgTaskMs += t.render_ms;
+      }
+      if (t.execution_provider) {
+        providers.add(t.execution_provider);
       }
     }
     const elapsed = Math.max(0.001, end - j.created_at);
@@ -880,6 +950,7 @@ export class Controller {
       model_id: j.model_id,
       partition_mode: j.partition_mode,
       scheduler_mode: j.scheduler_mode,
+      execution_providers: Array.from(providers).sort(),
       done,
       total: tasks.length,
       elapsed_s: Math.round(elapsed * 1000) / 1000,
@@ -942,6 +1013,7 @@ export class Controller {
       running_jobs: jobs.filter((j) => j.status === "running").length,
       completed_jobs: jobs.filter((j) => j.status === "done").length,
       failed_jobs: jobs.filter((j) => j.status === "failed").length,
+      cancelled_jobs: jobs.filter((j) => j.status === "cancelled").length,
       successful_tasks: doneTasks,
       failed_tasks: Number(taskStats.failed_cnt ?? 0),
       requeues: Number(requeueRow?.cnt ?? 0),
@@ -1189,6 +1261,18 @@ export function createControllerRouter(controller: Controller): Router {
     } catch (e) {
       return res.status(400).json({ error: e instanceof Error ? e.message : String(e) });
     }
+  });
+
+  router.post("/api/jobs/:id/cancel", requireAdmin, (req: Request, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    const outcome = controller.cancelJob(String(req.params.id), "admin", getClientIp(req));
+    if (!outcome.found) {
+      return res.status(404).json({ error: "no such job" });
+    }
+    if (!outcome.cancelled) {
+      return res.status(409).json({ error: "job is not running" });
+    }
+    return res.json({ ok: true, status: "cancelled" });
   });
 
   // Worker protocol routes

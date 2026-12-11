@@ -54,6 +54,7 @@ export interface TaskRow {
   idempotency_key: string | null;
   result_png: Uint8Array | null;
   render_ms: number;
+  execution_provider: string | null;
   error: string | null;
 }
 
@@ -155,6 +156,7 @@ export class CineClusterDB {
         idempotency_key TEXT,
         result_png BLOB,
         render_ms REAL NOT NULL DEFAULT 0,
+        execution_provider TEXT,
         error TEXT,
         FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
       );
@@ -172,6 +174,7 @@ export class CineClusterDB {
         finished_at REAL,
         status TEXT NOT NULL,
         render_ms REAL NOT NULL DEFAULT 0,
+        execution_provider TEXT,
         error TEXT
       );
 
@@ -205,6 +208,15 @@ export class CineClusterDB {
         expires_at REAL NOT NULL
       );
     `);
+    this.ensureColumn("tasks", "execution_provider", "TEXT");
+    this.ensureColumn("task_attempts", "execution_provider", "TEXT");
+  }
+
+  private ensureColumn(table: "tasks" | "task_attempts", column: string, colType: "TEXT"): void {
+    const cols = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${colType};`);
+    }
   }
 
   runInTransaction<T>(fn: () => T): T {

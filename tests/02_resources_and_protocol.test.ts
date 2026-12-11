@@ -4,6 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  buildAnnouncement,
+  discoverControllers,
+  DiscoveryResponder,
+  parseAnnouncement,
+} from "../src/discovery.ts";
+import {
   hashPasswordScrypt,
   makeProof,
   verifyPasswordScrypt,
@@ -80,4 +86,39 @@ test("scrypt passcode hashing and verification", () => {
   assert.ok(hashed.startsWith("scrypt:"));
   assert.equal(verifyPasswordScrypt("Dynasty!2026", hashed), true);
   assert.equal(verifyPasswordScrypt("wrong-password", hashed), false);
+});
+
+test("LAN discovery announcements exclude secrets and reject malformed frames", () => {
+  const ann = buildAnnouncement({ name: "studio-host", port: 3000, tlsPort: 3443, tlsFingerprint: "abc123" });
+  const raw = JSON.stringify(ann);
+  assert.ok(!raw.includes("secret") && !raw.includes("token"));
+
+  const parsed = parseAnnouncement(raw, "192.168.1.42");
+  assert.equal(parsed?.url, "https://192.168.1.42:3443");
+  assert.equal(parsed?.tls_fingerprint, "abc123");
+
+  assert.equal(parseAnnouncement('{"magic":"WRONG","protocol":2,"name":"x","port":3000}', "10.0.0.1"), null);
+  assert.equal(parseAnnouncement("not-json", "10.0.0.1"), null);
+});
+
+test("UDP DiscoveryResponder replies to CINECLUSTER/2:DISCOVER probe over loopback", async () => {
+  const responder = new DiscoveryResponder({
+    name: "loopback-ctl",
+    port: 3000,
+    discoveryPort: 0,
+    bindAddress: "127.0.0.1",
+  });
+  const boundPort = await responder.start();
+  try {
+    const found = await discoverControllers({
+      discoveryPort: boundPort,
+      targetAddress: "127.0.0.1",
+      timeoutMs: 400,
+    });
+    assert.equal(found.length, 1);
+    assert.equal(found[0].name, "loopback-ctl");
+    assert.equal(found[0].url, "http://127.0.0.1:3000");
+  } finally {
+    responder.stop();
+  }
 });

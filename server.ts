@@ -1,6 +1,8 @@
+import fs from "node:fs";
 import https from "node:https";
 import express from "express";
 import { Controller, createControllerRouter } from "./src/controller.ts";
+import { DiscoveryResponder } from "./src/discovery.ts";
 import { ensureTlsMaterial } from "./src/tls.ts";
 import { Worker } from "./src/worker.ts";
 
@@ -24,6 +26,8 @@ const TLS_PORT = process.env.CINECLUSTER_TLS_PORT
     ? 3443
     : 0;
 
+const DISCOVER_ENABLED = args.has("--discover") || process.env.CINECLUSTER_DISCOVER === "1";
+
 let tlsMaterial = null;
 if (TLS_PORT > 0) {
   tlsMaterial = ensureTlsMaterial("data/tls");
@@ -34,7 +38,18 @@ const controller = new Controller({
   name: NAME,
   tlsEnabled: Boolean(tlsMaterial),
   tlsFingerprint: tlsMaterial?.fingerprintSha256 ?? null,
+  rateLimitMax: Math.max(1200, WORKER_COUNT * 600),
 }).start();
+
+try {
+  if (fs.existsSync("docs/evidence/benchmarks_phase2.json")) {
+    controller.setBenchmarkSummary(
+      JSON.parse(fs.readFileSync("docs/evidence/benchmarks_phase2.json", "utf8")) as Record<string, unknown>
+    );
+  }
+} catch {
+  // ignore unreadable optional benchmark file
+}
 
 const app = express();
 app.set("trust proxy", 1);
@@ -42,6 +57,24 @@ app.use(createControllerRouter(controller));
 
 const workers: Worker[] = [];
 let tlsServer: https.Server | null = null;
+let discovery: DiscoveryResponder | null = null;
+
+if (DISCOVER_ENABLED) {
+  discovery = new DiscoveryResponder({
+    name: NAME,
+    port: PORT,
+    tlsPort: TLS_PORT,
+    tlsFingerprint: tlsMaterial?.fingerprintSha256 ?? null,
+  });
+  void discovery
+    .start()
+    .then((dp) => {
+      console.log(`CINECLUSTER UDP discovery responder listening on udp://0.0.0.0:${dp}`);
+    })
+    .catch((err) => {
+      console.warn(`CINECLUSTER UDP discovery disabled: ${err instanceof Error ? err.message : String(err)}`);
+    });
+}
 
 const server = app.listen(PORT, HOST, () => {
   console.log(`CINECLUSTER controller listening on http://${HOST}:${PORT} (db=${DB_PATH})`);
@@ -126,6 +159,7 @@ function shutdown() {
     w.stop();
   }
   controller.stop();
+  discovery?.stop();
   if (tlsServer) {
     tlsServer.close();
   }
