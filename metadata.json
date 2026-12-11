@@ -1,0 +1,5 @@
+{
+  "name": "CINECLUSTER",
+  "description": "Local-first, task-level distributed render runtime with controller, worker nodes, and live dashboard.",
+  "requestFramePermissions": []
+}

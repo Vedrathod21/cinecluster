@@ -1,0 +1,64 @@
+{
+  "models": [
+    {
+      "id": "procedural",
+      "name": "Procedural Cloud Dynasty fBM",
+      "backend": "procedural",
+      "kind": "both",
+      "license": "MIT",
+      "description": "Deterministic integer-lattice domain-warped fBM baseline for bit-identical distribution verification.",
+      "weightsPath": null,
+      "minRamMb": 64,
+      "supportsTiledExact": true,
+      "supportsTiledOverlap": true,
+      "supportsFullImage": true,
+      "expectedInputs": [],
+      "expectedOutputs": []
+    },
+    {
+      "id": "cine-neural-v1",
+      "name": "CINE Neural Shader v1 (ONNX)",
+      "backend": "onnx",
+      "kind": "both",
+      "license": "MIT",
+      "description": "Lightweight 3-layer MLP coordinate/prompt-conditioned neural field executed via ONNX Runtime CPU provider.",
+      "weightsPath": "models/cine_neural_shader.onnx",
+      "minRamMb": 128,
+      "supportsTiledExact": true,
+      "supportsTiledOverlap": true,
+      "supportsFullImage": true,
+      "expectedInputs": ["input"],
+      "expectedOutputs": ["output"]
+    },
+    {
+      "id": "sd-turbo-onnx",
+      "name": "SD-Turbo Latent Diffusion (ONNX)",
+      "backend": "onnx",
+      "kind": "both",
+      "license": "Stability AI Community License",
+      "description": "Open-weights text-to-image latent diffusion pipeline (~2.1 GB ONNX weights; requires separate model download).",
+      "weightsPath": "models/sd-turbo-onnx/unet/model.onnx",
+      "minRamMb": 4096,
+      "supportsTiledExact": false,
+      "supportsTiledOverlap": true,
+      "supportsFullImage": true,
+      "expectedInputs": ["sample", "timestep", "encoder_hidden_states"],
+      "expectedOutputs": ["out_sample"]
+    },
+    {
+      "id": "pytorch-sd-local",
+      "name": "PyTorch Diffusers Pipeline",
+      "backend": "pytorch",
+      "kind": "both",
+      "license": "Apache-2.0",
+      "description": "Optional Python torch/diffusers local inference worker bridge (requires torch + model weights).",
+      "weightsPath": "models/pytorch-sd-local/model_index.json",
+      "minRamMb": 4096,
+      "supportsTiledExact": false,
+      "supportsTiledOverlap": true,
+      "supportsFullImage": true,
+      "expectedInputs": [],
+      "expectedOutputs": []
+    }
+  ]
+}

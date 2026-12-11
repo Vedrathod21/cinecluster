@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-11T22:39:43.435Z",
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu_cores": 4,
+    "total_ram_mb": 4096,
+    "note": "All workers execute inside one sandbox host; Speed-up < 1.0 reflects HTTP/PNG serialization overhead on shared CPUs. Energy in Watts is NOT measured."
+  },
+  "power_watts": null,
+  "results": [
+    {
+      "name": "1-worker procedural baseline",
+      "model": "procedural",
+      "scheduler": "lpt",
+      "workers": 1,
+      "heterogeneous": false,
+      "resolution": "640x360",
+      "tasks": 8,
+      "single_device_ms": 150.3,
+      "distributed_ms": 433.73,
+      "speedup": 0.347,
+      "efficiency": 0.347,
+      "per_node": {
+        "fast-dev-1": 8
+      },
+      "rss_mb": 210
+    },
+    {
+      "name": "2-worker homogeneous procedural (LPT)",
+      "model": "procedural",
+      "scheduler": "lpt",
+      "workers": 2,
+      "heterogeneous": false,
+      "resolution": "640x360",
+      "tasks": 8,
+      "single_device_ms": 122.61,
+      "distributed_ms": 342.9,
+      "speedup": 0.358,
+      "efficiency": 0.179,
+      "per_node": {
+        "fast-dev-1": 4,
+        "fast-dev-2": 4
+      },
+      "rss_mb": 213
+    },
+    {
+      "name": "2-worker heterogeneous procedural (LPT baseline)",
+      "model": "procedural",
+      "scheduler": "lpt",
+      "workers": 2,
+      "heterogeneous": true,
+      "resolution": "640x360",
+      "tasks": 8,
+      "single_device_ms": 117.85,
+      "distributed_ms": 449.08,
+      "speedup": 0.262,
+      "efficiency": 0.131,
+      "per_node": {
+        "fast-dev-1": 6,
+        "slow-dev-2": 2
+      },
+      "rss_mb": 215
+    },
+    {
+      "name": "2-worker heterogeneous procedural (Adaptive EWMA)",
+      "model": "procedural",
+      "scheduler": "adaptive",
+      "workers": 2,
+      "heterogeneous": true,
+      "resolution": "640x360",
+      "tasks": 8,
+      "single_device_ms": 104.26,
+      "distributed_ms": 453.33,
+      "speedup": 0.23,
+      "efficiency": 0.115,
+      "per_node": {
+        "slow-dev-2": 2,
+        "fast-dev-1": 6
+      },
+      "rss_mb": 232
+    },
+    {
+      "name": "2-worker ONNX cine-neural-v1 (Adaptive EWMA)",
+      "model": "cine-neural-v1",
+      "scheduler": "adaptive",
+      "workers": 2,
+      "heterogeneous": true,
+      "resolution": "320x180",
+      "tasks": 4,
+      "single_device_ms": 81.51,
+      "distributed_ms": 207.13,
+      "speedup": 0.394,
+      "efficiency": 0.197,
+      "per_node": {
+        "fast-dev-1": 3,
+        "slow-dev-2": 1
+      },
+      "rss_mb": 272
+    },
+    {
+      "name": "3-worker procedural (Adaptive EWMA)",
+      "model": "procedural",
+      "scheduler": "adaptive",
+      "workers": 3,
+      "heterogeneous": true,
+      "resolution": "960x540",
+      "tasks": 16,
+      "single_device_ms": 250.12,
+      "distributed_ms": 780.94,
+      "speedup": 0.32,
+      "efficiency": 0.107,
+      "per_node": {
+        "slow-dev-3": 3,
+        "fast-dev-2": 6,
+        "fast-dev-1": 7
+      },
+      "rss_mb": 285
+    }
+  ]
+}

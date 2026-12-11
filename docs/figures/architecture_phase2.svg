@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" width="1100" height="620">
+  <rect width="1100" height="620" fill="#030509"/>
+  <text x="40" y="48" fill="#D9E0E8" font-family="Georgia,serif" font-size="28" letter-spacing="4">CINECLUSTER PHASE 2 · ARCHITECTURE</text>
+  <text x="40" y="72" fill="#929CAB" font-family="monospace" font-size="12" letter-spacing="2">CLOUD DYNASTY · SECURITY · PERSISTENCE · ONNX AI · ADAPTIVE SCHEDULER</text>
+
+  <!-- Layer 1: Security & Dashboard -->
+  <rect x="40" y="100" width="1020" height="92" rx="14" fill="#080F1D" stroke="#C8A96B" stroke-width="1.5"/>
+  <text x="64" y="132" fill="#C8A96B" font-family="monospace" font-size="13">01 · TRANSPORT &amp; ACCESS CONTROL (VERIFIED)</text>
+  <text x="64" y="158" fill="#F4F3EF" font-family="sans-serif" font-size="14">HTTPS/TLS + SHA-256 Pinning · scrypt Admin Auth · Bearer Sessions (memory-only) · Per-IP Rate Limiter · Replay Nonces · Audit Log</text>
+  <text x="64" y="178" fill="#929CAB" font-family="monospace" font-size="11">src/tls.ts · src/security.ts · src/dashboard.ts (Cloud Dynasty UI)</text>
+
+  <!-- Layer 2: Controller & Scheduler -->
+  <rect x="40" y="212" width="660" height="120" rx="14" fill="#101827" stroke="#315D91" stroke-width="1.5"/>
+  <text x="64" y="244" fill="#AAB7C8" font-family="monospace" font-size="13">02 · CONTROLLER &amp; ADAPTIVE SCHEDULER (VERIFIED)</text>
+  <text x="64" y="270" fill="#F4F3EF" font-family="sans-serif" font-size="14">Atomic Lease Machine · EWMA Throughput + LPT Baseline · Thermal/Battery Gate</text>
+  <text x="64" y="294" fill="#F4F3EF" font-family="sans-serif" font-size="14">Idempotency Keys · Stale-Result Rejection · Bounded Retries (max=3)</text>
+  <text x="64" y="318" fill="#929CAB" font-family="monospace" font-size="11">src/controller.ts · src/scheduler.ts · src/jobs.ts (tiled_exact | tiled_overlap | full_image | video)</text>
+
+  <!-- Layer 2b: SQLite Persistence -->
+  <rect x="720" y="212" width="340" height="120" rx="14" fill="#101827" stroke="#6550A0" stroke-width="1.5"/>
+  <text x="744" y="244" fill="#D9E0E8" font-family="monospace" font-size="13">03 · SQLITE WAL STORE (VERIFIED)</text>
+  <text x="744" y="272" fill="#F4F3EF" font-family="sans-serif" font-size="13">nodes · jobs · job_outputs</text>
+  <text x="744" y="294" fill="#F4F3EF" font-family="sans-serif" font-size="13">tasks · task_attempts · sessions</text>
+  <text x="744" y="316" fill="#929CAB" font-family="monospace" font-size="11">src/db.ts (node:sqlite BEGIN IMMEDIATE)</text>
+
+  <!-- Layer 3: AI & Render Backends -->
+  <rect x="40" y="352" width="1020" height="106" rx="14" fill="#080F1D" stroke="#6550A0" stroke-width="1.5"/>
+  <text x="64" y="384" fill="#D9E0E8" font-family="monospace" font-size="13">04 · MODULAR AI &amp; RENDER BACKENDS</text>
+  <text x="64" y="410" fill="#7FD1A8" font-family="sans-serif" font-size="13">[VERIFIED] procedural (deterministic fBM) · onnxruntime-node (cine-neural-v1, CPU EP)</text>
+  <text x="64" y="434" fill="#E08A6B" font-family="sans-serif" font-size="13">[WEIGHTS MISSING / BLOCKED] sd-turbo-onnx (4 GB RAM, refuses fallback) · pytorch-sd-local (torch absent)</text>
+
+  <!-- Layer 4: Workers -->
+  <rect x="40" y="478" width="500" height="106" rx="14" fill="#101827" stroke="#AAB7C8" stroke-width="1.5"/>
+  <text x="64" y="510" fill="#AAB7C8" font-family="monospace" font-size="13">05A · NODE.JS WORKERS (VERIFIED)</text>
+  <text x="64" y="536" fill="#F4F3EF" font-family="sans-serif" font-size="13">laptop-sim / phone-sim · TLS Pinning · Heartbeats</text>
+  <text x="64" y="560" fill="#929CAB" font-family="monospace" font-size="11">src/worker.ts · src/resources.ts</text>
+
+  <rect x="560" y="478" width="500" height="106" rx="14" fill="#101827" stroke="#E08A6B" stroke-width="1.5"/>
+  <text x="584" y="510" fill="#E08A6B" font-family="monospace" font-size="13">05B · ANDROID TERMUX + KOTLIN (HARDWARE BLOCKED)</text>
+  <text x="584" y="536" fill="#F4F3EF" font-family="sans-serif" font-size="13">Termux Python --check tested; Kotlin app &amp; Wi-Fi phone test pending device</text>
+  <text x="584" y="560" fill="#929CAB" font-family="monospace" font-size="11">android/termux/ · android/native/</text>
+</svg>
